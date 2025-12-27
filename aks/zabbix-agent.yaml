@@ -1,0 +1,71 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: zabbix-agent
+  namespace: monitoring
+  labels:
+    app: zabbix-agent
+spec:
+  selector:
+    matchLabels:
+      app: zabbix-agent
+  template:
+    metadata:
+      labels:
+        app: zabbix-agent
+    spec:
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      containers:
+        - name: zabbix-agent
+          image: zabbix/zabbix-agent2:latest
+          ports:
+            - containerPort: 10050
+              name: zabbix-agent
+          env:
+            - name: ZBX_HOSTNAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+            - name: ZBX_SERVER_HOST
+              value: "192.168.1.56" # REPLACE THIS
+            - name: ZBX_SERVER_PORT
+              value: "10051"
+          securityContext:
+            privileged: true
+          volumeMounts:
+            - mountPath: /var/run/docker.sock
+              name: docker-socket
+            - mountPath: /dev
+              name: dev
+            - mountPath: /sys
+              name: sys
+            - mountPath: /proc
+              name: proc
+      volumes:
+        - name: docker-socket
+          hostPath:
+            path: /var/run/docker.sock
+        - name: dev
+          hostPath:
+            path: /dev
+        - name: sys
+          hostPath:
+            path: /sys
+        - name: proc
+          hostPath:
+            path: /proc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: zabbix-agent
+  namespace: monitoring
+spec:
+  selector:
+    app: zabbix-agent
+  ports:
+    - protocol: TCP
+      port: 10050
+      targetPort: 10050
+  type: ClusterIP
